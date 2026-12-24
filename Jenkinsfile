@@ -6,6 +6,12 @@ pipeline {
         maven 'M2_HOME'
     }
 
+    environment {
+        TAG         = "${BUILD_NUMBER}"
+        IMAGE_BACK  = 'frouhz/mejrifethi-4act-gestionprojets-backend'
+        IMAGE_FRONT = 'frouhz/mejrifethi-4act-gestionprojets-frontend'
+    }
+
     stages {
         stage('GIT') {
             steps {
@@ -14,16 +20,12 @@ pipeline {
         }
         stage('Build') {
             steps {
-                dir('backend') {
-                    sh 'mvn clean compile'
-                }
+                dir('backend') { sh 'mvn clean compile' }
             }
         }
         stage('Tests') {
             steps {
-                dir('backend') {
-                    sh 'mvn test'
-                }
+                dir('backend') { sh 'mvn test' }
             }
         }
         stage('SonarQube') {
@@ -44,9 +46,31 @@ pipeline {
         }
         stage('Package') {
             steps {
-                dir('backend') {
-                    sh 'mvn package -DskipTests'
+                dir('backend') { sh 'mvn package -DskipTests' }
+            }
+        }
+        stage('Docker Build') {
+            steps {
+                sh 'docker compose build'
+            }
+        }
+        stage('Push DockerHub') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS')]) {
+                    sh 'echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin'
+                    sh 'docker compose push'
+                    sh 'docker tag $IMAGE_BACK:$TAG $IMAGE_BACK:latest'
+                    sh 'docker tag $IMAGE_FRONT:$TAG $IMAGE_FRONT:latest'
+                    sh 'docker push $IMAGE_BACK:latest'
+                    sh 'docker push $IMAGE_FRONT:latest'
                 }
+            }
+        }
+        stage('Deploy') {
+            steps {
+                sh 'docker compose -p 4act-mejri up -d --no-build'
             }
         }
     }
@@ -54,6 +78,7 @@ pipeline {
     post {
         always {
             junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
+            sh 'docker logout || true'
         }
         success {
             archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
