@@ -1,0 +1,50 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: gp-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: test_db
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - gp-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    image: frouhz/mejrifethi-4act-gestionprojets-backend:${TAG:-latest}
+    container_name: gp-backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/test_db?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    ports:
+      - "8089:8080"
+    networks:
+      - gp-network
+    restart: on-failure
+
+  frontend:
+    build: ./frontend
+    image: frouhz/mejrifethi-4act-gestionprojets-frontend:${TAG:-latest}
+    container_name: gp-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8081:80"
+    networks:
+      - gp-network
+
+volumes:
+  mysql-data:
+
+networks:
+  gp-network:
