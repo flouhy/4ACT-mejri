@@ -227,3 +227,5 @@ pipeline {
 ## 👤 Auteur
 
 **ESPRIT — UP ASI**  
+## CI/CD
+Chaque git push sur main déclenche automatiquement le pipeline Jenkins (webhook GitHub + tunnel ngrok).
