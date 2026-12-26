@@ -85,6 +85,26 @@ pipeline {
         }
         success {
             archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
+            emailext(
+                to: 'mejriftouuh@gmail.com',
+                subject: "[SUCCES] ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                mimeType: 'text/html',
+                body: """<h2 style="color:#15803d">Build réussi</h2>
+<p><b>Job :</b> ${env.JOB_NAME}<br><b>Build :</b> #${env.BUILD_NUMBER}<br><b>Durée :</b> ${currentBuild.durationString}<br><b>Image backend :</b> ${IMAGE_BACK}:${TAG}</p>
+<p><a href="${env.BUILD_URL}">Voir le build dans Jenkins</a></p>"""
+            )
+        }
+        failure {
+            emailext(
+                to: 'mejriftouuh@gmail.com',
+                subject: "[ECHEC] ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                mimeType: 'text/html',
+                attachLog: true,
+                body: """<h2 style="color:#b91c1c">Build échoué</h2>
+<p><b>Job :</b> ${env.JOB_NAME}<br><b>Build :</b> #${env.BUILD_NUMBER}<br><b>Durée :</b> ${currentBuild.durationString}</p>
+<p>Le journal complet du build est en pièce jointe.</p>
+<p><a href="${env.BUILD_URL}console">Voir la console dans Jenkins</a></p>"""
+            )
         }
     }
 }
