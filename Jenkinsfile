@@ -3,7 +3,9 @@ pipeline {
     triggers {
         githubPush()
     }
-
+    parameters {
+        choice(name: 'DEPLOY_TARGET', choices: ['les-deux', 'compose', 'kubernetes'], description: 'Où déployer la nouvelle version')
+    }
     tools {
         jdk 'JAVA_HOME'
         maven 'M2_HOME'
@@ -72,16 +74,31 @@ pipeline {
             }
         }
         stage('Deploy') {
+            when { expression { params.DEPLOY_TARGET != 'kubernetes' } }
             steps {
-                sh 'docker compose -p 4act-mejri up -d --no-build'
+                ... (inchangé : docker compose -p 4act-mejri up -d --no-build)
             }
         }
-    }
-
+        stage('Deploy Kubernetes') {
+            when { expression { params.DEPLOY_TARGET != 'compose' } }
+            steps {
+                sh '''
+                    kubectl apply -f k8s/mysql.yaml
+                    sed "s#${IMAGE_BACK}:latest#${IMAGE_BACK}:${TAG}#" k8s/backend.yaml | kubectl apply -f -
+                    sed "s#${IMAGE_FRONT}:latest#${IMAGE_FRONT}:${TAG}#" k8s/frontend.yaml | kubectl apply -f -
+                    kubectl rollout status deployment/backend -n devops --timeout=300s
+                    kubectl rollout status deployment/frontend -n devops --timeout=180s
+                '''
+            }
+        }
     post {
         always {
             junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
             sh 'docker logout || true'
+            sh '''
+                docker image prune -f
+                docker images "frouhz/*" --format "{{.Repository}}:{{.Tag}}" | grep -vE ":(latest|${TAG})$" | xargs -r docker rmi || true
+            '''
         }
         success {
             archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
