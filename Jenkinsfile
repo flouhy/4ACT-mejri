@@ -76,7 +76,7 @@ pipeline {
         stage('Deploy') {
             when { expression { params.DEPLOY_TARGET != 'kubernetes' } }
             steps {
-                ... (inchangé : docker compose -p 4act-mejri up -d --no-build)
+                sh 'docker compose -p 4act-mejri up -d --no-build'
             }
         }
         stage('Deploy Kubernetes') {
