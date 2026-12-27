@@ -1,0 +1,38 @@
+groups:
+  - name: alertes-4act-mejri
+    rules:
+      - alert: CPUEleve
+        expr: 100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100) > 80
+        for: 2m
+        labels:
+          severity: warning
+          tier: vm
+        annotations:
+          summary: "CPU de la VM au-dessus de 80 %"
+          description: "Utilisation CPU : {{ $value | printf \"%.1f\" }} %"
+
+      - alert: JenkinsAucunExecuteur
+        expr: default_jenkins_executors_available == 0
+        for: 5m
+        labels:
+          severity: warning
+          tier: jenkins
+        annotations:
+          summary: "Jenkins n'a plus aucun exécuteur disponible"
+
+      - alert: SpringBootErreurs5xx
+        expr: sum(rate(http_server_requests_seconds_count{job="spring-boot",status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="spring-boot"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          tier: spring-boot
+        annotations:
+          summary: "Plus de 5 % d'erreurs HTTP 5xx sur le backend"
+
+      - alert: CibleInjoignable
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "La cible {{ $labels.job }} ({{ $labels.instance }}) ne répond plus"

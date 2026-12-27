@@ -6,6 +6,7 @@ services:
       - "9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alert.rules.yml:/etc/prometheus/alert.rules.yml:ro
       - prometheus-data:/prometheus
     restart: unless-stopped
 
@@ -29,6 +30,33 @@ services:
       - grafana-data:/var/lib/grafana
     restart: unless-stopped
 
+  alertmanager:
+    image: prom/alertmanager
+    container_name: alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./secrets:/etc/alertmanager/secrets:ro
+    restart: unless-stopped
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter
+    container_name: mysqld-exporter
+    command:
+      - --config.my-cnf=/etc/mysqld-exporter/.my.cnf
+    volumes:
+      - ./secrets/mysqld-exporter.cnf:/etc/mysqld-exporter/.my.cnf:ro
+    networks:
+      - default
+      - app
+    restart: unless-stopped
+
 volumes:
   prometheus-data:
   grafana-data:
+
+networks:
+  app:
+    external: true
+    name: 4act-mejri_gp-network
