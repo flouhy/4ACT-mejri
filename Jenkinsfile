@@ -1,11 +1,20 @@
 pipeline {
     agent any
+
     triggers {
         githubPush()
     }
+
     parameters {
         choice(name: 'DEPLOY_TARGET', choices: ['les-deux', 'compose', 'kubernetes'], description: 'Où déployer la nouvelle version')
     }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '15'))
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+    }
+
     tools {
         jdk 'JAVA_HOME'
         maven 'M2_HOME'
@@ -23,16 +32,19 @@ pipeline {
                 git branch: 'main', url: 'https://github.com/flouhy/4ACT-mejri.git'
             }
         }
+
         stage('Build') {
             steps {
                 dir('backend') { sh 'mvn clean compile' }
             }
         }
+
         stage('Tests') {
             steps {
                 dir('backend') { sh 'mvn test' }
             }
         }
+
         stage('SonarQube') {
             steps {
                 dir('backend') {
@@ -42,6 +54,7 @@ pipeline {
                 }
             }
         }
+
         stage('Quality Gate') {
             steps {
                 timeout(time: 5, unit: 'MINUTES') {
@@ -49,16 +62,19 @@ pipeline {
                 }
             }
         }
+
         stage('Package') {
             steps {
                 dir('backend') { sh 'mvn package -DskipTests' }
             }
         }
+
         stage('Docker Build') {
             steps {
                 sh 'docker compose build'
             }
         }
+
         stage('Push DockerHub') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials',
@@ -73,12 +89,14 @@ pipeline {
                 }
             }
         }
+
         stage('Deploy') {
             when { expression { params.DEPLOY_TARGET != 'kubernetes' } }
             steps {
                 sh 'docker compose -p 4act-mejri up -d --no-build'
             }
         }
+
         stage('Deploy Kubernetes') {
             when { expression { params.DEPLOY_TARGET != 'compose' } }
             steps {
@@ -91,6 +109,8 @@ pipeline {
                 '''
             }
         }
+    }
+
     post {
         always {
             junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
@@ -107,7 +127,7 @@ pipeline {
                 subject: "[SUCCES] ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 mimeType: 'text/html',
                 body: """<h2 style="color:#15803d">Build réussi</h2>
-<p><b>Job :</b> ${env.JOB_NAME}<br><b>Build :</b> #${env.BUILD_NUMBER}<br><b>Durée :</b> ${currentBuild.durationString}<br><b>Image backend :</b> ${IMAGE_BACK}:${TAG}</p>
+<p><b>Job :</b> ${env.JOB_NAME}<br><b>Build :</b> #${env.BUILD_NUMBER}<br><b>Durée :</b> ${currentBuild.durationString.replace(' and counting', '')}<br><b>Déploiement :</b> ${params.DEPLOY_TARGET ?: 'les-deux'}<br><b>Image backend :</b> ${IMAGE_BACK}:${TAG}</p>
 <p><a href="${env.BUILD_URL}">Voir le build dans Jenkins</a></p>"""
             )
         }
@@ -118,7 +138,7 @@ pipeline {
                 mimeType: 'text/html',
                 attachLog: true,
                 body: """<h2 style="color:#b91c1c">Build échoué</h2>
-<p><b>Job :</b> ${env.JOB_NAME}<br><b>Build :</b> #${env.BUILD_NUMBER}<br><b>Durée :</b> ${currentBuild.durationString}</p>
+<p><b>Job :</b> ${env.JOB_NAME}<br><b>Build :</b> #${env.BUILD_NUMBER}<br><b>Durée :</b> ${currentBuild.durationString.replace(' and counting', '')}</p>
 <p>Le journal complet du build est en pièce jointe.</p>
 <p><a href="${env.BUILD_URL}console">Voir la console dans Jenkins</a></p>"""
             )
