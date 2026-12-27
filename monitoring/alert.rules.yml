@@ -36,3 +36,21 @@ groups:
           severity: critical
         annotations:
           summary: "La cible {{ $labels.job }} ({{ $labels.instance }}) ne répond plus"
+
+      - alert: MySQLInjoignable
+        expr: mysql_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          tier: database
+        annotations:
+          summary: "La base MySQL de l'application ne répond plus"
+
+      - alert: MySQLTropDeConnexions
+        expr: mysql_global_status_threads_connected / mysql_global_variables_max_connections > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          tier: database
+        annotations:
+          summary: "MySQL utilise plus de 80 % de ses connexions autorisées"
